@@ -30,5 +30,17 @@ ok(old1.title === 'כותרת השיר' && old1.performer === 'הזמרת', 'old
 const old = parseImport({ text: S.birds }).stanzas; old.forEach((s) => (s.type = 'chorus'));
 ok(markChoruses(old)[0].type === 'verse', 'old saved songs are re-checked on open');
 
+// automatic niqqud: a "simple" request (no CORS preflight, which Dicta refuses), lines kept in order
+{
+  const { vocalize } = await import('../js/niqqud.js');
+  let sent;
+  globalThis.fetch = async (url, o) => { sent = o; const words = JSON.parse(o.body).data.split(/(\s)/).filter(Boolean);
+    return { ok: true, json: async () => words.map((w) => (/\s/.test(w) ? { word: w, sep: true, options: [] } : { word: w, sep: false, options: [w + '\u05B8'] })) }; };
+  const out = await vocalize('שיר\nשורה אחת');
+  const ct = (sent.headers['content-type'] || '').split(';')[0];
+  ok(['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data'].includes(ct), `niqqud request needs no CORS preflight (content-type ${ct})`);
+  ok(out.split('\n').length === 2, 'niqqud keeps the lines');
+}
+
 console.log(fail ? `\n${fail} FAILED` : '\nall parse tests passed');
 process.exit(fail ? 1 : 0);

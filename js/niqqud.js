@@ -8,7 +8,9 @@ export async function vocalize(text, genre = 'poetry') {
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      // text/plain keeps this a "simple" request: Dicta answers it, but refuses the CORS preflight that
+      // application/json would trigger (the browser then blocks the call with "Failed to fetch").
+      headers: { 'content-type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({ task: 'nakdan', genre, data: text, addmorph: false, keepqq: false }),
       signal: ctrl.signal,
     });

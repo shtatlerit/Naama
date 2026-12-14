@@ -43,6 +43,8 @@ with sync_playwright() as pw:
            f"{nm}: too long -> 'squeeze anyway' fits it {[p['fs'] for p in pp]} wrap={wrap}")
         pg.click('#btn-unsqueeze'); pg.wait_for_timeout(300)
         ok(pg.query_selector('#btn-squeeze') is not None, f'{nm}: squeezing can be undone')
+    load(songs['short'])
+    ok(pg.evaluate("() => !document.querySelector('#preview').classList.contains('text-only') && document.querySelector('[data-print=full]').classList.contains('on')"), 'a song opens on the full logo page (logo + watermark) by default')
     r = load(songs['birds'])
     ok(len(r['cols']) == 2 and abs(r['cols'][0] - r['cols'][1]) <= 4, f"two columns are balanced {r['cols']}")
     for name in ('birds', 'amen', 'refs', 'junk', 'short'):

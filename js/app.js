@@ -1,9 +1,9 @@
-import { parseImport, mergeChords, toText, fromText, stripMdLinks, markChoruses, isJunk } from './parse.js?v=20261213-1612';
-import { computeLayout, pagesHTML } from './layout.js?v=20261213-1612';
-import { savePdf, saveWord, sharePdf, savePptx, sharePptx, preparePdf, preparePptx } from './export.js?v=20261213-1612';
-import { buildSlides, present } from './slides.js?v=20261213-1612';
-import { buildBook, bookDates } from './songbook.js?v=20261213-1612';
-import { vocalize } from './niqqud.js?v=20261213-1612';
+import { parseImport, mergeChords, toText, fromText, stripMdLinks, markChoruses, isJunk } from './parse.js?v=20261214-0839';
+import { computeLayout, pagesHTML } from './layout.js?v=20261214-0839';
+import { savePdf, saveWord, sharePdf, savePptx, sharePptx, preparePdf, preparePptx } from './export.js?v=20261214-0839';
+import { buildSlides, present } from './slides.js?v=20261214-0839';
+import { buildBook, bookDates } from './songbook.js?v=20261214-0839';
+import { vocalize } from './niqqud.js?v=20261214-0839';
 
 const APP_URL = 'https://shtatlerit.github.io/Naama/';
 const NAAMA_EMAIL = 'shtatlerit@gmail.com';
@@ -41,7 +41,7 @@ async function initStore() {
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
-    import('./firebase-config.js?v=20261213-1612'),
+    import('./firebase-config.js?v=20261214-0839'),
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
@@ -92,7 +92,7 @@ let cur = null;           // current song
 let view = { kind: 'choir', print: 'text', layoutPick: 'one', voicing: false };
 let lastLayout = null;
 let lastChosen = null;
-const APP_VERSION = '20261213-1612'; // set by tools/stamp.py
+const APP_VERSION = '20261214-0839'; // set by tools/stamp.py
 // Self-update: phones keep the old page for up to ~10 minutes. On every open (and when the app comes back
 // to the screen) ask the server for the current version without cache; if it is newer, reload onto it.
 async function checkUpdate() {
@@ -166,7 +166,12 @@ function refresh() {
   $('#transpose').hidden = !naama; $('#tr-val').textContent = (cur.opts.transpose > 0 ? '+' : '') + cur.opts.transpose;
 
   const opts = { chords: naama, transpose: cur.opts.transpose, noNiqqud: cur.opts.noNiqqud, full: view.print === 'full', qrSvg: qrSvg() };
+  // "squeeze anyway" for a song that does not fit even on two pages (saved per song; wrap only if squeezing is not enough)
+  if (cur.opts.squeeze) { opts.squeeze = true; opts.wrap = !!cur.opts.wrap; }
   lastLayout = computeLayout(cur, opts);
+  if (cur.opts.squeeze && !cur.opts.wrap && !lastLayout.onePage && !lastLayout.twoPages) {
+    cur.opts.wrap = opts.wrap = true; lastLayout = computeLayout(cur, opts);
+  }
   const lc = $('#layout-choice');
   const one = lastLayout.onePage, two = lastLayout.twoPages;
   let pick = view.layoutPick;
@@ -182,10 +187,21 @@ function refresh() {
   const pv = $('#preview');
   pv.classList.toggle('text-only', view.print === 'text');
   pv.classList.toggle('voicing', view.voicing);
-  if (!chosen) { pv.innerHTML = '<p class="hint">השיר ארוך מדי גם לשני עמודים. נסי עריכת הטקסט.</p>'; return; }
-  pv.innerHTML = pagesHTML(chosen).split('</section>').filter((x) => x.trim()).map((h, i, arr) => `<div class="pv-label">${arr.length > 1 ? 'עמוד ' + (i + 1) + ' · ' : ''}גודל כתב ${chosen.font}</div><div class="pv-wrap">${h}</section></div>`).join('');
-  scalePreview();
+  if (!chosen) {
+    pv.innerHTML = cur.opts.squeeze
+      ? '<p class="hint">גם בדחיסה השיר לא נכנס בשני עמודים. נסי עריכת הטקסט.</p><button class="btn ghost small" id="btn-unsqueeze">ביטול הדחיסה</button>'
+      : '<p class="hint">השיר ארוך מדי לשני עמודים בכתב רגיל.</p><button class="btn primary small" id="btn-squeeze">לנסות בכל זאת – לדחוס את השיר</button><p class="hint">כתב קטן יותר (עד גודל 8), שורות ובתים צפופים יותר, ואם צריך – שורה ארוכה ממשיכה בשורה שנייה.</p>';
+    wireSqueeze(); return;
+  }
+  const sq = cur.opts.squeeze ? `<div class="pv-label squeezed">מצב דחוס${cur.opts.wrap ? ' (שורות ארוכות נשברות)' : ''} – בדקי שהכתב קריא <button class="btn link small" id="btn-unsqueeze">ביטול הדחיסה</button></div>` : '';
+  pv.innerHTML = sq + pagesHTML(chosen).split('</section>').filter((x) => x.trim()).map((h, i, arr) => `<div class="pv-label">${arr.length > 1 ? 'עמוד ' + (i + 1) + ' · ' : ''}גודל כתב ${chosen.font}</div><div class="pv-wrap">${h}</section></div>`).join('');
+  scalePreview(); wireSqueeze();
   $('#print-root').innerHTML = pagesHTML(chosen);
+}
+function wireSqueeze() {
+  const on = $('#btn-squeeze'), off = $('#btn-unsqueeze');
+  if (on) on.onclick = () => { cur.opts.squeeze = true; cur.opts.wrap = false; refresh(); scheduleSave(); };
+  if (off) off.onclick = () => { delete cur.opts.squeeze; delete cur.opts.wrap; refresh(); scheduleSave(); };
 }
 function scalePreview(sel = '#preview') {
   const pv = $(sel);

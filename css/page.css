@@ -23,6 +23,11 @@
 .page .st.note .lt { font-size: 10.5pt; font-style: italic; font-weight: 700; color: var(--gold); }
 .page .ln { line-height: calc(1.22 + 0.33 * var(--air)); }
 .page .lt { white-space: nowrap; overflow: hidden; text-align: center; }
+/* "squeeze anyway": tighter lines and stanza gaps; .wrap lets a long line continue on a second, indented line */
+.page.squeeze .st { margin-bottom: calc(var(--fs) * (0.45 + 0.9 * var(--air))); }
+.page.squeeze .ln { line-height: calc(1.08 + 0.33 * var(--air)); }
+.page.squeeze .st .lbl { margin-bottom: 0; }
+.page.wrap .lt { white-space: normal; overflow: visible; }
 .page .chords { white-space: pre; overflow: hidden; text-align: center; font-size: calc(var(--fs) * 0.72); font-weight: 700; color: var(--teal); line-height: 1.1; }
 .page .voice { font-size: 0.62em; font-weight: 400; color: var(--slate); }
 .page .qr { position: absolute; left: 14mm; bottom: 19mm; width: 20mm; height: 20mm; }

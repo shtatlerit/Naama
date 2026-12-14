@@ -49,3 +49,8 @@ export const titleFirstOld = { ...titleFirst, body: undefined, head: menu };
 
 // Presentation: a very long song (many stanzas) spans slides – all its slides must look the same.
 export const veryLong = song(HEAD, Array.from({ length: 16 }, (_, i) => v('בית ארוך ' + (i + 1), 6)));
+
+// A song too long even for two pages at the normal minimum font -> "squeeze anyway" option.
+export const tooLong = song(HEAD, Array.from({ length: 34 }, (_, i) => v('בית ' + (i + 1), 6)));
+// A line so long it cannot fit across the page even at the smallest font -> squeeze lets it wrap.
+export const hugeLine = song(HEAD, [v('בית א'), [Array.from({ length: 30 }, (_, i) => 'מילה' + (i + 1)).join(' ') + ' ' + Array.from({ length: 30 }, (_, i) => 'עוד' + (i + 1)).join(' ')], v('בית ב')]);

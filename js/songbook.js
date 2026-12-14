@@ -1,7 +1,7 @@
 // Songbook: a cover (logo page with a stronger watermark), a table of contents and the chosen songs,
 // in the order Naama sets, with page numbers. Two short songs may share a page.
-import { computeLayout } from './layout.js?v=20261213-1612';
-import { markChoruses } from './parse.js?v=20261213-1612';
+import { computeLayout } from './layout.js?v=20261214-0839';
+import { markChoruses } from './parse.js?v=20261214-0839';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -43,7 +43,7 @@ function contentOf(p) {
 
 function songOpts(song, book) {
   const chords = book.version === 'chords' && !!song.hasChords;
-  return { chords, transpose: chords ? song.opts?.transpose || 0 : 0, noNiqqud: !!song.opts?.noNiqqud, full: book.full, qrSvg: '' };
+  return { chords, transpose: chords ? song.opts?.transpose || 0 : 0, noNiqqud: !!song.opts?.noNiqqud, full: book.full, qrSvg: '', squeeze: !!song.opts?.squeeze, wrap: !!song.opts?.wrap };
 }
 function wholeLayout(song, book) {
   const L = computeLayout(song, songOpts(song, book));

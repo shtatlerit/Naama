@@ -25,6 +25,24 @@ with sync_playwright() as pw:
                    fill: c.scrollHeight / c.clientHeight, air: +getComputedStyle(p).getPropertyValue('--air') || 0,
                    label: document.querySelector('.pv-label').textContent }
         }""")
+    # a song too long for two pages: offer "squeeze anyway"; it then fits (smaller font, tighter), and can be undone
+    def load_raw(text):
+        pg.goto('about:blank')
+        pg.goto('http://localhost:8765/?dev#import=' + urllib.parse.quote(json.dumps({'text': text})))
+        pg.wait_for_selector('#preview .page, #btn-squeeze, #btn-unsqueeze', timeout=60000); pg.wait_for_timeout(400)
+    def pages_ok():
+        return pg.evaluate("""() => [...document.querySelectorAll('#preview .page')].map(p => { const c = p.querySelector('.content');
+            return { over: c.scrollHeight > c.clientHeight + 1, fs: parseFloat(p.style.getPropertyValue('--fs')) }; })""")
+    for nm, wrap in (('tooLong', False), ('hugeLine', True)):
+        load_raw(songs[nm])
+        offered = pg.query_selector('#btn-squeeze') is not None
+        if offered:
+            pg.click('#btn-squeeze'); pg.wait_for_selector('#preview .page', timeout=60000); pg.wait_for_timeout(300)
+        pp = pages_ok(); lbl = pg.inner_text('#preview')
+        ok(offered and pp and not any(p['over'] for p in pp) and all(p['fs'] >= 8 for p in pp) and 'מצב דחוס' in lbl and (('נשברות' in lbl) == wrap),
+           f"{nm}: too long -> 'squeeze anyway' fits it {[p['fs'] for p in pp]} wrap={wrap}")
+        pg.click('#btn-unsqueeze'); pg.wait_for_timeout(300)
+        ok(pg.query_selector('#btn-squeeze') is not None, f'{nm}: squeezing can be undone')
     r = load(songs['birds'])
     ok(len(r['cols']) == 2 and abs(r['cols'][0] - r['cols'][1]) <= 4, f"two columns are balanced {r['cols']}")
     for name in ('birds', 'amen', 'refs', 'junk', 'short'):

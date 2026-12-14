@@ -1,9 +1,14 @@
 // Renders a song onto A4 logo pages and finds the largest font that fits.
 // Page geometry (mm) matches the printed logo page: text area from 46mm top, 10mm sides, 16mm bottom.
-import { transposeChords, stripNiqqud } from './parse.js?v=20261213-1612';
+import { transposeChords, stripNiqqud } from './parse.js?v=20261214-0839';
 
 export const GEOM = { top: 46, side: 10, bottom: 16, qr: 24 };
 const MIN_FONT = 12, MAX_FONT = 30;
+// "Squeeze anyway" (opts.squeeze), for a song that does not fit even on two pages: smaller font allowed,
+// tighter lines and stanza gaps, compact header, repeated choruses shortened. opts.wrap also lets a long line
+// break onto a second line (last resort). Off by default; Naama turns it on per song.
+const SQUEEZE_MIN = 8;
+let minFont = MIN_FONT;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -56,7 +61,8 @@ function pageShell(inner, opts, pageNo) {
   // opts.box = {top, bottom} in mm: lay the song out in part of the page (songbook: two songs on a page)
   const top = opts.box ? opts.box.top : GEOM.top;
   const bottom = opts.box ? opts.box.bottom : GEOM.bottom + (opts.qrSvg ? GEOM.qr : 0);
-  return `<section class="page${opts.full ? ' full' : ''}">
+  const cls = (opts.full ? ' full' : '') + (opts.squeeze ? ' squeeze' : '') + (opts.wrap ? ' wrap' : '');
+  return `<section class="page${cls}">
     <img class="bg" src="img/page-full.jpg" alt="">
     <div class="content" style="top:${top}mm;left:${GEOM.side}mm;right:${GEOM.side}mm;bottom:${bottom}mm">${inner}</div>
     ${qr}
@@ -82,12 +88,12 @@ function fits(html, font) {
   page.style.setProperty('--fs', font + 'pt');
   const content = page.querySelector('.content');
   if (content.scrollHeight > content.clientHeight + 1) return false;
-  for (const lt of page.querySelectorAll('.lt, .chords')) { if (lt.scrollWidth > lt.clientWidth + 1) return false; }
+  if (!page.classList.contains('wrap')) for (const lt of page.querySelectorAll('.lt, .chords')) { if (lt.scrollWidth > lt.clientWidth + 1) return false; }
   return true;
 }
 function bestFont(html) {
-  if (!fits(html, MIN_FONT)) return 0;
-  let lo = MIN_FONT, hi = MAX_FONT;
+  if (!fits(html, minFont)) return 0;
+  let lo = minFont, hi = MAX_FONT;
   while (hi - lo > 0.25) { const mid = (lo + hi) / 2; if (fits(html, mid)) lo = mid; else hi = mid; }
   return Math.floor(lo * 2) / 2;
 }
@@ -121,6 +127,11 @@ function layoutOne(song, stanzas, opts, withHead, pageNo) {
 
 // Public: compute layouts. Returns {pages:[{html,font}], options:[...] } with one-page and (if needed) two-page alternatives
 export function computeLayout(song, opts) {
+  if (opts.squeeze) opts = { ...opts, compactHead: true };
+  minFont = opts.squeeze ? SQUEEZE_MIN : MIN_FONT;
+  try { return computeLayoutInner(song, opts); } finally { minFont = MIN_FONT; }
+}
+function computeLayoutInner(song, opts) {
   const tryWith = (expand) => {
     const o = { ...opts, expand };
     const st = prepStanzas(song, o);
@@ -129,7 +140,7 @@ export function computeLayout(song, opts) {
   };
   let r = tryWith(true);
   const canShorten = song.stanzas.some((s) => s.type === 'ref' || s.type === 'chorus');
-  if (canShorten && (!r.one || r.one.font < 16)) { const r2 = tryWith(false); if (r2.one && (!r.one || r2.one.font > r.one.font)) r = r2; }
+  if (canShorten && (opts.squeeze || !r.one || r.one.font < 16)) { const r2 = tryWith(false); if (r2.one && (!r.one || r2.one.font > r.one.font)) r = r2; }
   const result = { expanded: r.o.expand, onePage: r.one && r.one.font ? { pages: [r.one], font: r.one.font } : null, twoPages: null };
   // offer two pages when one page is cramped
   if (!result.onePage || result.onePage.font < 15) {
